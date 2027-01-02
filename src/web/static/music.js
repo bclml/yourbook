@@ -36,7 +36,7 @@ function tuneTable(all, mine, list) {
   }));
 }
 async function tuneAction(what, t, list) {
-  if (what === "next") { queue.splice(playing + 1, 0, t); if (playing < 0) playAt(0); return; }
+  if (what === "next") { queue.splice(playing + 1, 0, t); upNext = { at: playing + 1, asked: false }; if (playing < 0) playAt(0); return; }
   if (what === "up" || what === "out") {
     const items = [...list.items], n = items.indexOf(t.id);
     items.splice(n, 1);
@@ -78,6 +78,7 @@ function startQueue(all, n) { queue = [...all]; playAt(n); }
 function playAt(n) {
   if (n < 0 || n >= queue.length) return;
   playing = n;
+  upNext = null;
   const t = queue[n];
   sound.src = t.src;
   sound.play().catch(() => {});
@@ -86,11 +87,27 @@ function playAt(n) {
   $("#player-artist").textContent = t.artist;
   if (navigator.mediaSession) navigator.mediaSession.metadata = new MediaMetadata({ title: t.title, artist: t.artist, album: t.album });
 }
-const nextTune = () => playAt(mixed && queue.length > 1 ? (playing + 1 + Math.floor(Math.random() * (queue.length - 1))) % queue.length : playing + 1);
+// The next song is chosen shortly before it is needed, so its start can be here
+// already. Asking for a little of a song makes the box's helper on this device
+// fetch the rest, see src/replay.
+const soon = 30; // seconds before the end
+let upNext = null; // its place in the queue, and whether it was asked for
+function pickNext() {
+  upNext ??= { at: mixed && queue.length > 1 ? (playing + 1 + Math.floor(Math.random() * (queue.length - 1))) % queue.length : playing + 1, asked: false };
+  return upNext;
+}
+const nextTune = () => playAt(pickNext().at);
+sound.ontimeupdate = () => {
+  if (!(sound.duration - sound.currentTime < soon)) return;
+  const next = pickNext(), tune = queue[next.at];
+  if (next.asked || !tune) return;
+  next.asked = true;
+  fetch(tune.src, { headers: { Range: "bytes=0-1" } }).then((r) => r.arrayBuffer()).catch(() => {}); // then it loads when it plays
+};
 sound.onended = nextTune;
 sound.onerror = () => { if (sound.getAttribute("src")) notice("This can't be played right now."); };
 $("#player-next").onclick = nextTune;
 $("#player-back").onclick = () => sound.currentTime > 5 ? (sound.currentTime = 0) : playAt(playing - 1);
-$("#player-mix").onclick = () => { mixed = !mixed; $("#player-mix").setAttribute("aria-pressed", String(mixed)); };
-$("#player-stop").onclick = () => { sound.pause(); sound.removeAttribute("src"); sound.load(); queue = []; playing = -1; $("#player").hidden = true; };
+$("#player-mix").onclick = () => { mixed = !mixed; upNext = null; $("#player-mix").setAttribute("aria-pressed", String(mixed)); };
+$("#player-stop").onclick = () => { sound.pause(); sound.removeAttribute("src"); sound.load(); queue = []; playing = -1; upNext = null; $("#player").hidden = true; };
 for (const [action, go] of [["nexttrack", nextTune], ["previoustrack", () => playAt(playing - 1)]]) try { navigator.mediaSession?.setActionHandler(action, go); } catch { /* not in this browser */ }
