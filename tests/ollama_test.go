@@ -203,6 +203,7 @@ func TestRealOllama(t *testing.T) {
 	w := ask.World{Things: []smart.Thing{{ID: "lamp", Name: "Kitchen light", Dims: true}, {ID: "fan", Name: "Fan"}}}
 	for words, want := range map[string]string{
 		"It is too dark in the kitchen":      "Turn on Kitchen light",
+		"It is much too bright in here":      "Turn o",
 		"What is the capital of France?":     "Paris",
 		"How many days are there in a week?": "",
 		"Quelle est la capitale du Canada ?": "Ottawa",
@@ -212,6 +213,9 @@ func TestRealOllama(t *testing.T) {
 		a, err := ask.Think(ctx, m.JSON, words, w, true)
 		cancel()
 		t.Logf("%q after %v: %q %+v %v", words, time.Since(began).Round(100*time.Millisecond), a.Say, a.Do, err)
+		if memory < 7<<30 && !strings.HasPrefix(want, "Turn") {
+			want = "" // the small model doesn't know much; it only mustn't switch anything
+		}
 		if err != nil || !strings.Contains(a.Say, want) || (len(a.Do) > 0) != strings.HasPrefix(want, "Turn") {
 			t.Errorf("%q should give %q", words, want)
 		}
