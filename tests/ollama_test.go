@@ -51,6 +51,19 @@ func main() {
 }
 `
 
+func buildPretend(t *testing.T, dir, name, source string) string {
+	t.Helper()
+	write(t, dir, "main.go", source)
+	exe := filepath.Join(dir, name)
+	if runtime.GOOS == "windows" {
+		exe += ".exe"
+	}
+	if out, err := exec.CommandContext(t.Context(), filepath.Join(runtime.GOROOT(), "bin", "go"), "build", "-o", exe, filepath.Join(dir, "main.go")).CombinedOutput(); err != nil {
+		t.Skipf("can't build the pretend program: %v %s", err, out)
+	}
+	return exe
+}
+
 // One press downloads Ollama, even over a connection that keeps breaking,
 // checks it, starts it, and gets a model. Nothing stays when it is removed.
 func TestOllamaByItself(t *testing.T) { // not parallel: it changes where Ollama comes from
@@ -58,14 +71,7 @@ func TestOllamaByItself(t *testing.T) { // not parallel: it changes where Ollama
 		t.Skip("Ollama isn't made for this computer")
 	}
 	dir := t.TempDir()
-	write(t, dir, "main.go", pretendOllama)
-	exe := filepath.Join(dir, "ollama")
-	if runtime.GOOS == "windows" {
-		exe += ".exe"
-	}
-	if out, err := exec.CommandContext(t.Context(), filepath.Join(runtime.GOROOT(), "bin", "go"), "build", "-o", exe, filepath.Join(dir, "main.go")).CombinedOutput(); err != nil {
-		t.Skipf("can't build the pretend program: %v %s", err, out)
-	}
+	exe := buildPretend(t, dir, "ollama", pretendOllama)
 	var packed bytes.Buffer
 	z := zip.NewWriter(&packed)
 	for name, data := range map[string][]byte{filepath.Base(exe): must(os.ReadFile(exe)), "lib/ollama/cuda_v13/big.dll": []byte("big"), "lib/ollama/small.dll": []byte("small")} {

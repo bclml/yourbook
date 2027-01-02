@@ -119,9 +119,16 @@ async function loadSmart() {
   }));
   $("#scene-things").replaceChildren(...s.things.map((t) => el("label", {}, t.name, el("select", { name: t.id }, el("option", { value: "", textContent: "Leave it" }), el("option", { value: "on", textContent: "On" }), ...(t.dims ? [el("option", { value: "30", textContent: "On, 30%" }), el("option", { value: "60", textContent: "On, 60%" })] : []), el("option", { value: "off", textContent: "Off" })))));
   const sp = s.speech;
-  $("#speech-state").replaceChildren(...(s.helped ? ["Another computer at home understands speech for your box."] : sp.program && sp.model ? [`Your box understands speech. It uses ${sp.model}.`] : [!sp.program ? "To talk to YourBook, the box needs the free program whisper.cpp: " : "The box has the program. Now it needs a language model.", !sp.program ? el("a", { href: sp.site, target: "_blank", rel: "noreferrer noopener", textContent: "get it here" }) : ""]));
-  if (sp.problem) $("#speech-state").append(" ", sp.problem);
-  $("#speech-get").replaceChildren(...(s.may && !sp.model ? Object.entries(sp.offers).sort().map(([name, about]) => { const b = el("button", { type: "button", textContent: sp.busy ? `Downloading, ${Math.round(sp.part * 100)}%` : `Download ${about}`, disabled: sp.busy }); b.onclick = () => attempt(b, async () => { await call("speech-get", { name }); await loadSmart(); }); return b; }) : []));
+  const lacking = !sp.program && !sp.can; // it has to be installed by hand
+  $("#speech-state").replaceChildren(...(s.helped ? ["Another computer at home understands speech for your box."]
+    : sp.busy ? ["Getting what your box needs to understand speech. You can close this page meanwhile."]
+    : sp.program && sp.model ? ["Your box understands speech. Open Ask, and press Talk."]
+    : lacking ? ["To talk to YourBook, this box needs the free program whisper.cpp: ", el("a", { href: sp.site, target: "_blank", rel: "noreferrer noopener", textContent: "get it here" })]
+    : ["Your box can learn to understand speech. Then you can talk to YourBook, and nothing you say leaves your home."]));
+  if (sp.problem) $("#speech-state").append(" ", sp.problem[0].toUpperCase() + sp.problem.slice(1) + ".");
+  const learn = el("button", { type: "button", className: "go", textContent: `Set it up, about ${sp.mb} MB to download` });
+  learn.onclick = () => attempt(learn, async () => { await call("speech-get", {}); await loadSmart(); });
+  $("#speech-get").replaceChildren(...(s.helped || !s.may ? [] : sp.busy ? [el("progress", { max: 1, value: sp.part, ariaLabel: "How far it is" })] : sp.program && sp.model || lacking ? [] : [learn]));
   if (sp.busy && roomNow() === "gear") setTimeout(() => loadSmart().catch(() => {}), 3000);
 }
 $("#smart-find").onclick = (event) => attempt(event.target, async () => { const before = smartNow.things.length; await call("smart-find", {}); await loadSmart(); if (smartNow.things.length === before) notice("Nothing new was found. Only Shelly, Tasmota and WLED are found this way."); });

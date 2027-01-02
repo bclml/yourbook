@@ -131,7 +131,7 @@ func (s *Server) asking(mux *http.ServeMux, things *smart.Home) {
 		},
 		"smart-change": func(_ context.Context, in smartRequest) error { return things.Change(in.ID, in.Name, in.Hidden) },
 		"smart-scene":  func(_ context.Context, in smartRequest) error { return things.SetScene(in.Scene) },
-		"speech-get":   func(_ context.Context, in smartRequest) error { return ear.Fetch(s.ctx, in.Name) },
+		"speech-get":   func(context.Context, smartRequest) error { return ear.SetUp(s.ctx, s.boxFor().Memory) },
 	} {
 		act(s, mux, path, func(ctx context.Context, _ *box.Box, in smartRequest) (none, error) {
 			if !s.runner(ctx) {
