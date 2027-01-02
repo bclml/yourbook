@@ -11,7 +11,6 @@ import (
 
 	"github.com/bclml/yourbook/src/box"
 	"github.com/bclml/yourbook/src/phone"
-	"github.com/bclml/yourbook/src/think"
 )
 
 type phoneRequest struct {
@@ -56,32 +55,6 @@ func (s *Server) phone(mux *http.ServeMux) {
 	act(s, mux, "phone-menu", func(_ context.Context, b *box.Box, in phone.Menu) (none, error) { return none{}, b.Phone().SetMenu(in) })
 	act(s, mux, "phone-through", func(_ context.Context, b *box.Box, in phoneRequest) (none, error) {
 		return none{}, b.Phone().PutThrough(in.ID, in.Number)
-	})
-	// A language model at home, which makes the assistant cleverer.
-	act(s, mux, "think", func(ctx context.Context, _ *box.Box, _ none) (thinking, error) {
-		if !s.runner(ctx) {
-			return thinking{}, errNotRunner
-		}
-		out := thinking{Settings: s.house.Mind().Settings(), Models: []string{}}
-		out.Here, out.Get = out.Address == think.Here, s.house.Mind().Getting()
-		if models, err := s.house.Mind().Models(ctx); err == nil {
-			out.Models = models
-		} else if errors.Is(err, think.ErrEmpty) {
-			out.Empty, out.Offers = true, think.Offers
-		}
-		return out, nil
-	})
-	act(s, mux, "think-set", func(ctx context.Context, _ *box.Box, in think.Settings) (none, error) {
-		if !s.runner(ctx) {
-			return none{}, errNotRunner
-		}
-		return none{}, s.house.Mind().Set(ctx, in)
-	})
-	act(s, mux, "think-get", func(ctx context.Context, _ *box.Box, in think.Settings) (none, error) {
-		if !s.runner(ctx) {
-			return none{}, errNotRunner
-		}
-		return none{}, s.house.Mind().Get(s.ctx, in.Model)
 	})
 	s.house.Desk().Teach(s.hearCall, s.canHear)
 	act(s, mux, "phone-text", func(ctx context.Context, b *box.Box, in phoneRequest) (none, error) {
@@ -140,15 +113,6 @@ func (s *Server) phone(mux *http.ServeMux) {
 			}
 		}
 	})
-}
-
-type thinking struct {
-	think.Settings
-	Models []string          `json:"models"`
-	Empty  bool              `json:"empty"` // Ollama is there, without a model
-	Here   bool              `json:"here"`  // on the box itself
-	Offers map[string]string `json:"offers,omitempty"`
-	Get    think.Getting     `json:"get"`
 }
 
 // open lists the sections that are open now.

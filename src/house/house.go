@@ -352,7 +352,7 @@ func (h *House) Close() error {
 	for _, b := range boxes {
 		errs = append(errs, b.Close())
 	}
-	errs = append(errs, h.albums.Close(), h.opts.Air.Close(), h.link.Close())
+	errs = append(errs, h.albums.Close(), h.opts.Air.Close(), h.link.Close(), h.mind.Close())
 	return errors.Join(errs...)
 }
 

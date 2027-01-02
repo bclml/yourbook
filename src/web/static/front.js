@@ -79,21 +79,38 @@ $("#line-through").onchange = (event) => attempt(null, async () => {
   await refresh();
 });
 
-// A language model at home, in the Hardware room.
-let thinkSoon;
+// A language model at home, in the Hardware room. One button does whatever is
+// needed next: get Ollama, get a model, or connect.
+let thinkNow, thinkSoon;
+const thinkSteps = { program: "Getting Ollama, the free program that it needs", unpack: "Unpacking Ollama. This can take a few minutes", model: "Getting the model" };
 async function loadThink() {
-  const t = await call("think", {}).catch(() => null), form = $("#think-form").elements;
+  const t = thinkNow = await call("think", {}).catch(() => null), form = $("#think-form").elements;
   $("#think-setup").hidden = !t;
   if (!t) return;
-  const ready = !t.on && t.models.length > 0, where = t.here ? "on this box" : "on your other computer", more = "Ask then understands whole sentences and answers questions, and the phone's assistant understands callers better. Nothing leaves your home.";
-  $("#think-now").textContent = t.get.busy ? "Ollama is getting the model. You can go on meanwhile." : t.on ? t.models.length ? `Connected, with ${t.model}. Ask and the phone's assistant use it.` : "It doesn't answer at the moment. Ask and the phone's assistant work more simply without it." : ready ? `Ollama is running ${where}. ${more}` : t.empty ? `Ollama is running ${where}, and only needs a model. ${more}` : `Install the free program Ollama on this box, or on another computer at home. ${more} `;
-  if (!t.on && !ready && !t.empty && !t.get.busy) $("#think-now").append(el("a", { href: "https://ollama.com/download", target: "_blank", rel: "noreferrer noopener", textContent: "Get Ollama" }));
+  const why = "Ask then understands whole sentences and answers questions, and the phone's assistant understands callers better. Nothing you say leaves your home.";
+  let now, next = null;
+  if (t.get.step) now = `${thinkSteps[t.get.step]}. You can close this page meanwhile.`;
+  else if (t.on) {
+    now = t.models.length ? `Connected, with ${t.model}. Ask and the phone's assistant use it.` : "It doesn't answer at the moment. Ask and the phone's assistant work more simply without it.";
+    if (t.newer) next = ["Get the newer Ollama", "think-setup"];
+  } else if (t.models.length) [now, next] = [`It is ready on ${t.here ? "this box" : "your other computer"}. ${why}`, ["Use it", "think-set", { on: true, own: t.own ?? false, address: t.address, model: t.model || t.models[0] }]];
+  else if (t.empty) [now, next] = [`Ollama is there, and only needs a model. ${why}`, ["Get a model, about 2 GB", "think-get"]];
+  else if (t.plan.can && !t.plan.room) [now, next] = [why, [`Set it up, about ${Math.max(1, Math.round(t.plan.gb))} GB to download`, "think-setup"]];
+  else now = t.plan.can ? `${why} This box needs about ${t.plan.room} GB more free room for it.` : `${why} This box can't run one, but another computer at home can. Install the free program Ollama there, and enter its address below.`;
+  $("#think-now").textContent = now;
   if (t.get.problem) $("#think-now").append(" ", t.get.problem[0].toUpperCase() + t.get.problem.slice(1) + ".");
-  $("#think-use").hidden = !ready || t.get.busy;
-  $("#think-use").onclick = (event) => attempt(event.target, async () => { await call("think-set", { on: true, address: t.address, model: t.models[0] }); await loadThink(); });
-  $("#think-get").replaceChildren(...(t.get.busy ? [el("progress", { max: 1, value: t.get.part, ariaLabel: "Download of the model" })] : t.empty ? Object.entries(t.offers).sort().reverse().map(([model, about]) => { const b = el("button", { type: "button", textContent: `Download ${about}` }); b.onclick = () => attempt(b, async () => { await call("think-get", { model }); await loadThink(); }); return b; }) : []));
+  $("#think-part").hidden = !t.get.step;
+  if (t.get.step === "unpack") $("#think-part").removeAttribute("value"); else $("#think-part").value = t.get.part;
+  const go = $("#think-go");
+  go.hidden = !next;
+  if (next) {
+    go.textContent = next[0];
+    go.onclick = () => attempt(go, async () => { await call(next[1], next[2] ?? {}); await loadThink(); });
+  }
   clearTimeout(thinkSoon);
-  if (t.get.busy && roomNow() === "gear") thinkSoon = setTimeout(() => loadThink().catch(() => {}), 3000);
+  if (t.get.step && roomNow() === "gear") thinkSoon = setTimeout(() => loadThink().catch(() => {}), 2000);
+  $("#think-where").hidden = Boolean(t.get.step);
+  $("#think-remove").hidden = !t.own || Boolean(t.get.step);
   form.address.value = t.address;
   form.model.replaceChildren(...t.models.map((m) => el("option", { value: m, textContent: m })));
   if (t.model) form.model.value = t.model;
@@ -113,5 +130,10 @@ function showLent(l) {
 }
 for (const [id, on] of [["lend-on", true], ["lend-new", true], ["lend-off", false]]) $("#" + id).onclick = (event) => attempt(event.target, async () => showLent(await call("think-lend", { on })));
 for (const id of ["lend-address", "lend-key"]) $("#" + id).onclick = async (event) => { event.target.select(); if (await copyText(event.target.value)) notice("Copied."); };
-onSubmit("#think-form", async (form, v) => { await call("think-set", { on: true, address: v.address, model: v.model ?? "" }); await loadThink(); });
-$("#think-off").onclick = (event) => attempt(event.target, async () => { await call("think-set", { on: false, address: $("#think-form").elements.address.value }); await loadThink(); });
+onSubmit("#think-form", async (form, v) => { await call("think-set", { on: true, address: v.address, model: v.model ?? "", own: Boolean(thinkNow.own) && v.address === thinkNow.address }); await loadThink(); });
+$("#think-off").onclick = (event) => attempt(event.target, async () => { await call("think-set", { on: false, address: thinkNow.address, model: thinkNow.model, own: thinkNow.own ?? false }); await loadThink(); });
+$("#think-remove").onclick = (event) => attempt(event.target, async () => {
+  if (!confirm("Remove the language model and Ollama from this box? You can set them up again, but they have to be downloaded again.")) return;
+  await call("think-remove", {});
+  await loadThink();
+});

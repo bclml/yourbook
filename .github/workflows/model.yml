@@ -1,0 +1,26 @@
+# The real Ollama with a real language model, set up the way one press in
+# YourBook does it. It downloads a few GB, so it only runs when its part changes.
+name: model
+on:
+  push:
+    branches: [main]
+    paths: [src/ollama/**, src/think/**, tests/ollama_test.go, .github/workflows/model.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  real:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go test -tags attacktest -timeout 25m -v -run TestRealOllama ./tests
+        env:
+          YOURBOOK_OLLAMA: real

@@ -123,11 +123,11 @@ func TestHomeAssistantUsesTheModel(t *testing.T) {
 	}
 }
 
-// Ollama has no model at first. One press gets one, and uses it.
+// An Ollama that is there has no model at first. One press gets one, and uses it.
 func TestGettingAModel(t *testing.T) {
 	t.Parallel()
-	var has atomic.Bool
-	fail, more := atomic.Bool{}, make(chan bool)
+	var has, fail atomic.Bool
+	more := make(chan bool)
 	fail.Store(true)
 	ollama := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
@@ -152,23 +152,21 @@ func TestGettingAModel(t *testing.T) {
 	if _, err := m.Models(t.Context()); !errors.Is(err, think.ErrEmpty) {
 		t.Error(err)
 	}
-	if m.Get(t.Context(), "someone/else:huge") == nil {
-		t.Error("got a model that isn't offered")
-	}
-	check(t, m.Get(t.Context(), "llama3.2:3b"))
+	here := think.Computer{Memory: 4 << 30} // small, but the model runs elsewhere
+	check(t, m.Get(t.Context(), here))
 	until(t, "the problem", func() bool { return strings.Contains(m.Getting().Problem, "too little room") })
 	if m.Settings().On {
 		t.Error("switched on without a model")
 	}
 	fail.Store(false)
-	check(t, m.Get(t.Context(), "llama3.2:3b"))
+	check(t, m.Get(t.Context(), here))
 	until(t, "half of it", func() bool { return m.Getting().Part == 0.5 })
-	if m.Get(t.Context(), "llama3.2:1b") == nil {
+	if m.Get(t.Context(), here) == nil {
 		t.Error("two at once")
 	}
 	close(more)
 	until(t, "the model", func() bool { return m.Settings().On })
-	if s := m.Settings(); s.Model != "llama3.2:3b" || s.Address != ollama.URL {
+	if s := m.Settings(); s.Model != "llama3.2:3b" || s.Address != ollama.URL || s.Own {
 		t.Errorf("%+v", s)
 	}
 	until(t, "the end", func() bool { return m.Getting() == think.Getting{} })

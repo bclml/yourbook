@@ -273,7 +273,12 @@ func (l *Lender) talk(w http.ResponseWriter, r *http.Request) {
 	out.Options.Context = max(0, min(out.Options.Context, maxContext))
 	ctx, cancel := context.WithTimeout(r.Context(), longestTalk)
 	defer cancel()
-	a, err := l.mind.send(ctx, http.MethodPost, s.Address+"/api/chat", out)
+	at, err := l.mind.where(ctx, s)
+	if err != nil {
+		refuse(w, http.StatusBadGateway, "the language model doesn't answer")
+		return
+	}
+	a, err := l.mind.send(ctx, http.MethodPost, at+"/api/chat", out)
 	if err != nil {
 		refuse(w, http.StatusBadGateway, "the language model doesn't answer")
 		return

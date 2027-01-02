@@ -14,11 +14,13 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/bclml/yourbook/src/ollama"
 	"github.com/bclml/yourbook/src/store"
 )
 
@@ -32,12 +34,14 @@ type Settings struct {
 	On      bool   `json:"on"`
 	Address string `json:"address"`
 	Model   string `json:"model"`
+	Own     bool   `json:"own,omitempty"` // the Ollama that YourBook got itself, see get.go
 }
 
 // Mind is the box's language model.
 type Mind struct {
 	path string
 	web  *http.Client
+	own  *ollama.Engine
 
 	mu      sync.Mutex
 	now     Settings
@@ -46,7 +50,7 @@ type Mind struct {
 
 // Open reads the settings.
 func Open(path string) (*Mind, error) {
-	m := &Mind{path: path, now: Settings{Address: Here}, web: &http.Client{
+	m := &Mind{path: path, now: Settings{Address: Here}, own: ollama.New(filepath.Join(filepath.Dir(path), "ollama")), web: &http.Client{
 		// It is a computer at home, so nothing may send us elsewhere.
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		Transport:     &http.Transport{DialContext: dialHome},
@@ -106,7 +110,11 @@ func (m *Mind) Set(ctx context.Context, s Settings) error {
 		s.Address = "http://" + net.JoinHostPort(u.Hostname(), "11434")
 	}
 	if s.On {
-		models, err := m.models(ctx, s.Address)
+		at, err := m.where(ctx, s)
+		if err != nil {
+			return err
+		}
+		models, err := m.models(ctx, at)
 		if err != nil {
 			return err
 		}
@@ -117,6 +125,24 @@ func (m *Mind) Set(ctx context.Context, s Settings) error {
 			return errors.New("choose a model from the list")
 		}
 	}
+	if err := m.keep(s); err != nil {
+		return err
+	}
+	if !s.On || !s.Own {
+		m.own.Stop() // it would only take memory
+	}
+	return nil
+}
+
+// where is the address to ask. Our own Ollama starts when it is needed.
+func (m *Mind) where(ctx context.Context, s Settings) (string, error) {
+	if s.Own {
+		return m.own.Address(ctx)
+	}
+	return s.Address, nil
+}
+
+func (m *Mind) keep(s Settings) error {
 	data, err := json.Marshal(s)
 	if err != nil {
 		return err
@@ -135,7 +161,15 @@ var ErrEmpty = errors.New("Ollama is there, but has no model yet")
 
 // Models lists those that can talk.
 func (m *Mind) Models(ctx context.Context) ([]string, error) {
-	return m.models(ctx, m.Settings().Address)
+	s := m.Settings()
+	if s.Own && !s.On && s.Model != "" {
+		return []string{s.Model}, nil // it needn't start only to say so
+	}
+	at, err := m.where(ctx, s)
+	if err != nil {
+		return nil, err
+	}
+	return m.models(ctx, at)
 }
 
 func (m *Mind) models(ctx context.Context, at string) ([]string, error) {
@@ -199,6 +233,10 @@ func (m *Mind) JSON(ctx context.Context, rules, question string) (string, error)
 	if !s.On {
 		return "", ErrOff
 	}
+	at, err := m.where(ctx, s)
+	if err != nil {
+		return "", err
+	}
 	type message struct {
 		Role    string `json:"role"`
 		Content string `json:"content"`
@@ -206,7 +244,7 @@ func (m *Mind) JSON(ctx context.Context, rules, question string) (string, error)
 	var got struct {
 		Message message `json:"message"`
 	}
-	err := m.ask(ctx, http.MethodPost, s.Address+"/api/chat", map[string]any{
+	err = m.ask(ctx, http.MethodPost, at+"/api/chat", map[string]any{
 		"model": s.Model, "stream": false, "format": "json", "think": false, "keep_alive": "30m",
 		"options":  map[string]any{"temperature": 0.2, "num_predict": 200},
 		"messages": []message{{"system", rules}, {"user", question}},
