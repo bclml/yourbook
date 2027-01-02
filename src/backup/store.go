@@ -115,7 +115,11 @@ func (s *Store) Dir() string { return s.dir }
 // writeSealed encrypts data under a name. The name is authenticated, so a file
 // that is swapped for another is detected.
 func (s *Store) writeSealed(name string, data []byte) error {
-	return writeFile(filepath.Join(s.dir, filepath.FromSlash(name)), s.aead.Seal(nil, nil, data, []byte(name)))
+	return writeFile(filepath.Join(s.dir, filepath.FromSlash(name)), s.seal(name, data))
+}
+
+func (s *Store) seal(name string, data []byte) []byte {
+	return s.aead.Seal(nil, nil, data, []byte(name))
 }
 
 func (s *Store) readSealed(name string) ([]byte, error) {
@@ -136,6 +140,11 @@ func writeFile(path string, data []byte) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
+	return replaceFile(dir, path, data)
+}
+
+// replaceFile is writeFile for a folder that is there already.
+func replaceFile(dir, path string, data []byte) error {
 	f, err := os.CreateTemp(dir, temporaryFile)
 	if err != nil {
 		return err

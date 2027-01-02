@@ -3,6 +3,7 @@
 package tests
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -198,5 +199,35 @@ func TestChooseAFolder(t *testing.T) {
 	}
 	if _, err := places.In("b"); err == nil {
 		t.Fatal("looked in a folder without a full path")
+	}
+}
+
+// A small picture that is made just while the backup moves doesn't leave a
+// folder at the old place.
+func TestMovingLeavesNothingBehind(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	old, now := filepath.Join(dir, "old"), filepath.Join(dir, "new")
+	s := must(backup.Create(old, []byte("key")))
+	make := func(move bool) func() ([]byte, error) {
+		return func() ([]byte, error) {
+			if move {
+				check(t, os.Rename(old, now))
+			}
+			return []byte("small"), nil
+		}
+	}
+	if data := must(s.Cached("small/a", make(false))); string(data) != "small" {
+		t.Fatalf("%q", data)
+	}
+	never := func() ([]byte, error) { return nil, errors.New("made twice") }
+	if data := must(s.Cached("small/a", never)); string(data) != "small" {
+		t.Fatalf("%q", data)
+	}
+	if data := must(s.Cached("small/b", make(true))); string(data) != "small" {
+		t.Fatalf("%q", data)
+	}
+	if _, err := os.Stat(old); !os.IsNotExist(err) {
+		t.Fatal("the old folder is back", err)
 	}
 }

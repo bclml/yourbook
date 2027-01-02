@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"os"
+	"path"
 	"path/filepath"
 	"strings"
 )
@@ -131,5 +133,20 @@ func (s *Store) Cached(name string, create func() ([]byte, error)) ([]byte, erro
 	if err != nil {
 		return nil, err
 	}
-	return data, s.writeSealed(name, data)
+	// The backup may be moving to another folder meanwhile. Making folders the
+	// usual way would leave a new, nearly empty one at the old place.
+	dir := s.dir
+	for part := range strings.SplitSeq(path.Dir(name), "/") {
+		dir = filepath.Join(dir, part)
+		if err := os.Mkdir(dir, 0o700); errors.Is(err, fs.ErrNotExist) {
+			return data, nil // it is made again at the new place
+		} else if err != nil && !errors.Is(err, fs.ErrExist) {
+			return data, err
+		}
+	}
+	err = replaceFile(dir, filepath.Join(s.dir, filepath.FromSlash(name)), s.seal(name, data))
+	if errors.Is(err, fs.ErrNotExist) {
+		err = nil
+	}
+	return data, err
 }
