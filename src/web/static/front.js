@@ -80,11 +80,20 @@ $("#line-through").onchange = (event) => attempt(null, async () => {
 });
 
 // A language model at home, in the Hardware room.
+let thinkSoon;
 async function loadThink() {
   const t = await call("think", {}).catch(() => null), form = $("#think-form").elements;
   $("#think-setup").hidden = !t;
   if (!t) return;
-  $("#think-now").textContent = t.on ? t.models.length ? `Connected, with ${t.model}. Ask and the phone's assistant use it.` : "It doesn't answer at the moment. Ask and the phone's assistant work more simply without it." : "If you run the free program Ollama at home, Ask understands whole sentences and answers questions, and the phone's assistant understands callers better. Nothing leaves your home.";
+  const ready = !t.on && t.models.length > 0, where = t.here ? "on this box" : "on your other computer", more = "Ask then understands whole sentences and answers questions, and the phone's assistant understands callers better. Nothing leaves your home.";
+  $("#think-now").textContent = t.get.busy ? "Ollama is getting the model. You can go on meanwhile." : t.on ? t.models.length ? `Connected, with ${t.model}. Ask and the phone's assistant use it.` : "It doesn't answer at the moment. Ask and the phone's assistant work more simply without it." : ready ? `Ollama is running ${where}. ${more}` : t.empty ? `Ollama is running ${where}, and only needs a model. ${more}` : `Install the free program Ollama on this box, or on another computer at home. ${more} `;
+  if (!t.on && !ready && !t.empty && !t.get.busy) $("#think-now").append(el("a", { href: "https://ollama.com/download", target: "_blank", rel: "noreferrer noopener", textContent: "Get Ollama" }));
+  if (t.get.problem) $("#think-now").append(" ", t.get.problem[0].toUpperCase() + t.get.problem.slice(1) + ".");
+  $("#think-use").hidden = !ready || t.get.busy;
+  $("#think-use").onclick = (event) => attempt(event.target, async () => { await call("think-set", { on: true, address: t.address, model: t.models[0] }); await loadThink(); });
+  $("#think-get").replaceChildren(...(t.get.busy ? [el("progress", { max: 1, value: t.get.part, ariaLabel: "Download of the model" })] : t.empty ? Object.entries(t.offers).sort().reverse().map(([model, about]) => { const b = el("button", { type: "button", textContent: `Download ${about}` }); b.onclick = () => attempt(b, async () => { await call("think-get", { model }); await loadThink(); }); return b; }) : []));
+  clearTimeout(thinkSoon);
+  if (t.get.busy && roomNow() === "gear") thinkSoon = setTimeout(() => loadThink().catch(() => {}), 3000);
   form.address.value = t.address;
   form.model.replaceChildren(...t.models.map((m) => el("option", { value: m, textContent: m })));
   if (t.model) form.model.value = t.model;

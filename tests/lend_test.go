@@ -4,11 +4,13 @@ package tests
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -119,4 +121,55 @@ func TestHomeAssistantUsesTheModel(t *testing.T) {
 	if _, err := http.Get(l.Address + "/api/tags"); now.On || err == nil {
 		t.Error("still open")
 	}
+}
+
+// Ollama has no model at first. One press gets one, and uses it.
+func TestGettingAModel(t *testing.T) {
+	t.Parallel()
+	var has atomic.Bool
+	fail, more := atomic.Bool{}, make(chan bool)
+	fail.Store(true)
+	ollama := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/api/tags" && has.Load():
+			io.WriteString(w, `{"models":[{"name":"llama3.2:3b"}]}`)
+		case r.URL.Path == "/api/tags":
+			io.WriteString(w, `{"models":[]}`)
+		case r.URL.Path == "/api/pull" && fail.Load():
+			io.WriteString(w, `{"status":"pulling manifest"}`+"\n"+`{"error":"write: no space left on device"}`+"\n")
+		case r.URL.Path == "/api/pull":
+			io.WriteString(w, `{"status":"pulling a","total":1000,"completed":500}`+"\n"+`{"status":"pulling b","total":10,"completed":10}`+"\n")
+			w.(http.Flusher).Flush()
+			<-more
+			has.Store(true)
+			io.WriteString(w, `{"status":"success"}`+"\n")
+		}
+	}))
+	defer ollama.Close()
+	m, err := think.Open(filepath.Join(t.TempDir(), "think.json"))
+	check(t, err)
+	check(t, m.Set(t.Context(), think.Settings{Address: ollama.URL}))
+	if _, err := m.Models(t.Context()); !errors.Is(err, think.ErrEmpty) {
+		t.Error(err)
+	}
+	if m.Get(t.Context(), "someone/else:huge") == nil {
+		t.Error("got a model that isn't offered")
+	}
+	check(t, m.Get(t.Context(), "llama3.2:3b"))
+	until(t, "the problem", func() bool { return strings.Contains(m.Getting().Problem, "too little room") })
+	if m.Settings().On {
+		t.Error("switched on without a model")
+	}
+	fail.Store(false)
+	check(t, m.Get(t.Context(), "llama3.2:3b"))
+	until(t, "half of it", func() bool { return m.Getting().Part == 0.5 })
+	if m.Get(t.Context(), "llama3.2:1b") == nil {
+		t.Error("two at once")
+	}
+	close(more)
+	until(t, "the model", func() bool { return m.Settings().On })
+	if s := m.Settings(); s.Model != "llama3.2:3b" || s.Address != ollama.URL {
+		t.Errorf("%+v", s)
+	}
+	until(t, "the end", func() bool { return m.Getting() == think.Getting{} })
 }

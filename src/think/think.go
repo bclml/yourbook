@@ -39,8 +39,9 @@ type Mind struct {
 	path string
 	web  *http.Client
 
-	mu  sync.Mutex
-	now Settings
+	mu      sync.Mutex
+	now     Settings
+	getting Getting // see get.go
 }
 
 // Open reads the settings.
@@ -129,6 +130,9 @@ func (m *Mind) Set(ctx context.Context, s Settings) error {
 	return nil
 }
 
+// ErrEmpty means that Ollama answers, but has nothing to think with.
+var ErrEmpty = errors.New("Ollama is there, but has no model yet")
+
 // Models lists those that can talk.
 func (m *Mind) Models(ctx context.Context) ([]string, error) {
 	return m.models(ctx, m.Settings().Address)
@@ -152,7 +156,7 @@ func (m *Mind) models(ctx context.Context, at string) ([]string, error) {
 		}
 	}
 	if len(out) == 0 {
-		return nil, errors.New("Ollama is there, but has no model yet")
+		return nil, ErrEmpty
 	}
 	return out, nil
 }

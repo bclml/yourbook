@@ -779,7 +779,11 @@
     <div id="gear-now"></div>
     <div id="think-setup" hidden><h2>Language model at home</h2>
       <p id="think-now"></p>
-      <form id="think-form"><label>Address of Ollama<input name="address" maxlength="100" spellcheck="false" autocomplete="off"></label><label id="think-models">Model<select name="model"></select></label><button>Connect</button> <button type="button" id="think-off" class="quiet">Disconnect</button></form>
+      <button type="button" id="think-use" class="go" hidden>Use it</button>
+      <div id="think-get"></div>
+      <details id="think-where"><summary>Choose another computer or model</summary>
+      <form id="think-form"><label>Address of Ollama<input name="address" maxlength="100" spellcheck="false" autocomplete="off"></label><label id="think-models">Model<select name="model"></select></label><button>Connect</button></form></details>
+      <button type="button" id="think-off" class="quiet">Disconnect</button>
       <details id="lend" hidden><summary>Use it in Home Assistant too</summary>
         <p>Then the voice assistant of your Home Assistant thinks with this model. Nothing leaves your home.</p>
         <button type="button" id="lend-on">Let Home Assistant use it</button>
