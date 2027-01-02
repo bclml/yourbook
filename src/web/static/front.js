@@ -90,6 +90,19 @@ async function loadThink() {
   if (t.model) form.model.value = t.model;
   $("#think-models").hidden = !t.models.length;
   $("#think-off").hidden = !t.on;
+  $("#lend").hidden = !t.on;
+  if (t.on) showLent(await call("think-lent", {}));
 }
+// Home Assistant may use the model as well. The key comes only when it is made.
+function showLent(l) {
+  $("#lend-on").hidden = l.on;
+  $("#lend-how").hidden = !l.on;
+  $("#lend-address").value = l.address;
+  $("#lend-key").value = l.key ?? "";
+  $("#lend-key-row").hidden = !l.key;
+  $("#lend-lost").hidden = Boolean(l.key);
+}
+for (const [id, on] of [["lend-on", true], ["lend-new", true], ["lend-off", false]]) $("#" + id).onclick = (event) => attempt(event.target, async () => showLent(await call("think-lend", { on })));
+for (const id of ["lend-address", "lend-key"]) $("#" + id).onclick = async (event) => { event.target.select(); if (await copyText(event.target.value)) notice("Copied."); };
 onSubmit("#think-form", async (form, v) => { await call("think-set", { on: true, address: v.address, model: v.model ?? "" }); await loadThink(); });
 $("#think-off").onclick = (event) => attempt(event.target, async () => { await call("think-set", { on: false, address: $("#think-form").elements.address.value }); await loadThink(); });

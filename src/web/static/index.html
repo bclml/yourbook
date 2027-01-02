@@ -780,6 +780,19 @@
     <div id="think-setup" hidden><h2>Language model at home</h2>
       <p id="think-now"></p>
       <form id="think-form"><label>Address of Ollama<input name="address" maxlength="100" spellcheck="false" autocomplete="off"></label><label id="think-models">Model<select name="model"></select></label><button>Connect</button> <button type="button" id="think-off" class="quiet">Disconnect</button></form>
+      <details id="lend" hidden><summary>Use it in Home Assistant too</summary>
+        <p>Then the voice assistant of your Home Assistant thinks with this model. Nothing leaves your home.</p>
+        <button type="button" id="lend-on">Let Home Assistant use it</button>
+        <div id="lend-how" hidden>
+          <ol><li>In Home Assistant, open <b>Settings</b>, <b>Devices &amp; services</b>, <b>Add integration</b>, and choose <b>Ollama</b>.</li>
+            <li>Paste this address and this key there.</li>
+            <li>Add a conversation agent there, with the model <b>yourbook</b>. To let it switch things, turn on <b>Assist</b> under <b>Control Home Assistant</b>.</li>
+            <li>Under <b>Settings</b>, <b>Voice assistants</b>, choose it as the conversation agent.</li></ol>
+          <label>Address<input id="lend-address" readonly></label>
+          <label id="lend-key-row">Key. You see it only now<input id="lend-key" readonly spellcheck="false"></label>
+          <p id="lend-lost" class="small">The key was shown once. If you need it again, make a new one. The old one then stops working.</p>
+          <button type="button" id="lend-new">New key</button> <button type="button" id="lend-off" class="quiet">Stop</button>
+        </div></details>
     </div>
     <h2>Lights and plugs at home</h2>
     <p id="smart-none">None yet. YourBook switches them directly, without the maker's cloud.</p>

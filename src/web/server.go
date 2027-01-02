@@ -33,6 +33,7 @@ import (
 	"github.com/bclml/yourbook/src/same"
 	"github.com/bclml/yourbook/src/smart"
 	"github.com/bclml/yourbook/src/speech"
+	"github.com/bclml/yourbook/src/think"
 	"github.com/bclml/yourbook/src/visitors"
 )
 
@@ -72,8 +73,9 @@ type Server struct {
 	copyIn      string // for tests, see Options
 	books       *books.Shelf
 	guests      *visitors.Service
-	pocket      *pocket // a phone's own radio
-	app         bool    // this is the phone app, which tells its name
+	lender      *think.Lender // the language model, for Home Assistant
+	pocket      *pocket       // a phone's own radio
+	app         bool          // this is the phone app, which tells its name
 }
 
 // Options are for the computers at home. Empty ones have sensible defaults.
@@ -179,6 +181,9 @@ func New(h *house.House, address net.Addr, o Options) (*Server, error) {
 	if err := s.visiting(mux, things); err != nil {
 		return nil, err
 	}
+	if err := s.lending(mux); err != nil {
+		return nil, err
+	}
 	s.door, err = homelink.NewDoor(h.Root(), o.HomeListen, http.HandlerFunc(s.device))
 	if s.door == nil {
 		return nil, err
@@ -194,7 +199,7 @@ func (s *Server) URL() string { return "http://" + s.address + "/?key=" + s.key 
 // Close stops every section.
 func (s *Server) Close() error {
 	s.stop()
-	err := errors.Join(s.door.Close(), s.guests.Close(), s.pocket.Close(), s.replay.Close())
+	err := errors.Join(s.door.Close(), s.guests.Close(), s.lender.Close(), s.pocket.Close(), s.replay.Close())
 	if u := s.usingNow(); u != nil {
 		u.agent.Close()
 		err = errors.Join(err, u.away.Close())

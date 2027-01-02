@@ -36,7 +36,7 @@ func init() {
 		maps maps-find maps-count maps-fetch maps-stop maps-drop maps-tile books books-find
 		radio radio-name radio-hello radio-say radio-block radio-join radio-drop radio-seen radio-setup radio-use radio-link radio-pair
 		ask smart smart-do smart-find smart-bridge smart-change smart-scene speech-get
-		phone phone-set phone-dial phone-answer phone-end phone-press phone-forget phone-greeting phone-text phone-of phone-voice phone-say phone-hear phone-menu phone-through think think-set
+		phone phone-set phone-dial phone-answer phone-end phone-press phone-forget phone-greeting phone-text phone-of phone-voice phone-say phone-hear phone-menu phone-through think think-set think-lent think-lend
 		dos dos-add dos-remove dos-give dos-disk guests guest-link guest-stop home-only pdf pdf-make pdf-sign pdf-page library-batch library-batch-now podcasts podcast-follow podcast-fetch podcast-mark podcast-change podcast-play
 		gear/find gear/judge`) {
 		fromHome["/api/"+name] = true

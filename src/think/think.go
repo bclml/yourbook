@@ -158,20 +158,7 @@ func (m *Mind) models(ctx context.Context, at string) ([]string, error) {
 }
 
 func (m *Mind) ask(ctx context.Context, method, at string, in, out any) error {
-	var body io.Reader
-	if in != nil {
-		data, err := json.Marshal(in)
-		if err != nil {
-			return err
-		}
-		body = bytes.NewReader(data)
-	}
-	r, err := http.NewRequestWithContext(ctx, method, at, body)
-	if err != nil {
-		return err
-	}
-	r.Header.Set("Content-Type", "application/json")
-	a, err := m.web.Do(r)
+	a, err := m.send(ctx, method, at, in)
 	if err != nil {
 		return err
 	}
@@ -180,6 +167,23 @@ func (m *Mind) ask(ctx context.Context, method, at string, in, out any) error {
 		return fmt.Errorf("the model answered with %d", a.StatusCode)
 	}
 	return json.NewDecoder(io.LimitReader(a.Body, maxAnswer)).Decode(out)
+}
+
+func (m *Mind) send(ctx context.Context, method, at string, in any) (*http.Response, error) {
+	var body io.Reader
+	if in != nil {
+		data, err := json.Marshal(in)
+		if err != nil {
+			return nil, err
+		}
+		body = bytes.NewReader(data)
+	}
+	r, err := http.NewRequestWithContext(ctx, method, at, body)
+	if err != nil {
+		return nil, err
+	}
+	r.Header.Set("Content-Type", "application/json")
+	return m.web.Do(r)
 }
 
 // ErrOff means that the person didn't connect one.
