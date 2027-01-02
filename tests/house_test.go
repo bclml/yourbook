@@ -29,7 +29,7 @@ func openHouseAt(t *testing.T, root string, was *house.House) *house.House {
 func openHouse(t *testing.T, root string) *house.House {
 	t.Helper()
 	// Everyone in the house takes the next port up, so reserve ten in one go.
-	listen := fmt.Sprintf("127.0.0.1:%d", nextPort.Add(10)-9)
+	listen := tenPorts()
 	h, err := house.Open(root, box.Options{Listen: listen, Every: 300e6})
 	check(t, err)
 	t.Cleanup(func() { h.Close() })

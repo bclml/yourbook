@@ -96,6 +96,19 @@ func TestAskThinks(t *testing.T) {
 	if a := say("call 604 555 0100"); a.Dial != "6045550100" || asked.Load() != before {
 		t.Errorf("%+v, asked %d", a, asked.Load()-before)
 	}
+	// A question about something else never switches or calls anything.
+	w := ask.World{Things: []smart.Thing{{ID: "lamp", Name: "Kitchen light"}}}
+	for words, sees := range map[string]bool{"What is the capital of France?": false, "Où est Paris ?": false, "How about the kitchen?": true, "It is dark": true} {
+		a, err := ask.Think(t.Context(), func(_ context.Context, _, question string) (string, error) {
+			if strings.Contains(question, "Kitchen light") != sees {
+				t.Errorf("%q: the model got %s", words, question)
+			}
+			return `{"switch":[{"n":1,"on":true}],"find":"France","say":"Paris."}`, nil
+		}, words, w, true)
+		if err != nil || (len(a.Do) > 0) != sees || !sees && a.Say != "Paris." {
+			t.Errorf("%q: %+v %v", words, a, err)
+		}
+	}
 	// Nonsense, or a model that is gone, leaves what the rules made of it.
 	answer.Store("I would love to help!")
 	if a := say("How long is one foot in centimetres"); a.Guess || a.Find == "" {

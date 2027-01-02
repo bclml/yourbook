@@ -37,7 +37,7 @@ type office struct {
 }
 
 func newOffice(t *testing.T) *office {
-	h := must(house.Open(t.TempDir(), box.Options{Listen: fmt.Sprintf("127.0.0.1:%d", nextPort.Add(10)-9), Every: 300e6}))
+	h := must(house.Open(t.TempDir(), box.Options{Listen: tenPorts(), Every: 300e6}))
 	t.Cleanup(func() { h.Close() })
 	o := &office{t: t, c: newCompany(t), id: map[string]string{}}
 	o.c.quiet.Store(true)

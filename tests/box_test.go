@@ -158,6 +158,10 @@ func (b browser) do(path string, in, out any) error {
 		return fmt.Errorf("%s: %s", res.Status, data)
 	}
 	if out == nil {
+		// Setting up can work only in part, and then says so.
+		if path == "setup" && bytes.Contains(data, []byte("could not start")) {
+			return fmt.Errorf("%s", data)
+		}
 		return nil
 	}
 	return json.Unmarshal(data, out)

@@ -181,8 +181,12 @@ func TestRealOllama(t *testing.T) {
 	dir := t.TempDir()
 	m := must(think.Open(filepath.Join(dir, "think.json")))
 	defer m.Close()
+	memory := int64(4 << 30) // gets the small model
+	if os.Getenv("YOURBOOK_OLLAMA") == "usual" {
+		memory = 16 << 30
+	}
 	// As if it had an NVIDIA card, to unpack everything as well.
-	check(t, m.SetUp(t.Context(), think.Computer{Memory: 4 << 30, NVIDIA: runtime.GOOS != "darwin"}))
+	check(t, m.SetUp(t.Context(), think.Computer{Memory: memory, NVIDIA: runtime.GOOS != "darwin"}))
 	last, began := "", time.Now()
 	for m.Getting().Step != "" {
 		if now := m.Getting().Step; now != last {
@@ -197,14 +201,19 @@ func TestRealOllama(t *testing.T) {
 	}
 	t.Logf("%v: ready with %+v", time.Since(began).Round(time.Second), m.Settings())
 	w := ask.World{Things: []smart.Thing{{ID: "lamp", Name: "Kitchen light", Dims: true}, {ID: "fan", Name: "Fan"}}}
-	for _, words := range []string{"It is too dark in the kitchen", "What is the capital of France?"} {
+	for words, want := range map[string]string{
+		"It is too dark in the kitchen":      "Turn on Kitchen light",
+		"What is the capital of France?":     "Paris",
+		"How many days are there in a week?": "",
+		"Quelle est la capitale du Canada ?": "Ottawa",
+	} {
 		ctx, cancel := context.WithTimeout(t.Context(), 3*time.Minute)
 		began := time.Now()
 		a, err := ask.Think(ctx, m.JSON, words, w, true)
 		cancel()
 		t.Logf("%q after %v: %q %+v %v", words, time.Since(began).Round(100*time.Millisecond), a.Say, a.Do, err)
-		if err != nil {
-			t.Error(err)
+		if err != nil || !strings.Contains(a.Say, want) || (len(a.Do) > 0) != strings.HasPrefix(want, "Turn") {
+			t.Errorf("%q should give %q", words, want)
 		}
 	}
 	// The same as Home Assistant does.

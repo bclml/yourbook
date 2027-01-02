@@ -45,7 +45,24 @@ func check(t *testing.T, err error) {
 // take theirs from below that, each one only once.
 var nextPort atomic.Int32
 
-func init() { nextPort.Store(20000 + rand.Int32N(10000)) }
+// Parts of the suite run at the same time. Each holds the first port of a block,
+// and uses the others in it, so that no two ever take the same one.
+var held net.PacketConn // or Go closes it
+
+func init() {
+	for _, block := range rand.Perm(10) {
+		first := 12000 + 2000*block
+		if c, err := net.ListenPacket("udp", fmt.Sprintf("127.0.0.1:%d", first)); err == nil {
+			held = c
+			nextPort.Store(int32(first))
+			return
+		}
+	}
+	panic("no free block of ports")
+}
+
+// tenPorts reserves them in one go, and gives the first.
+func tenPorts() string { return fmt.Sprintf("127.0.0.1:%d", nextPort.Add(10)-9) }
 
 func freePort(t *testing.T) string {
 	t.Helper()

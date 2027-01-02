@@ -4,7 +4,7 @@ name: model
 on:
   push:
     branches: [main]
-    paths: [src/ollama/**, src/think/**, tests/ollama_test.go, .github/workflows/model.yml]
+    paths: [src/ollama/**, src/think/**, src/ask/think.go, tests/ollama_test.go, .github/workflows/model.yml]
   workflow_dispatch:
 permissions:
   contents: read
@@ -14,6 +14,10 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
+        model: [small]
+        include:
+          - os: ubuntu-latest
+            model: usual
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
@@ -23,4 +27,4 @@ jobs:
           go-version-file: go.mod
       - run: go test -tags attacktest -timeout 25m -v -run TestRealOllama ./tests
         env:
-          YOURBOOK_OLLAMA: real
+          YOURBOOK_OLLAMA: ${{ matrix.model }}
