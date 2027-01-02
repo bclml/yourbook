@@ -227,3 +227,20 @@ func TestReplayOnALinkedPhone(t *testing.T) {
 		t.Error("it still plays after leaving the box")
 	}
 }
+
+// Song titles show soon after the songs arrive.
+func TestSongTitlesComeSoon(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	c := startComputer(t, filepath.Join(dir, "main"), freePort(t))
+	check(t, c.do("setup", map[string]string{"name": "Ana", "store": filepath.Join(dir, "ana"), "password": "ana's password"}, nil))
+	var found library.Answer
+	c.get(t, "library?limit=5", &found)
+	time.Sleep(time.Second) // the first look is over, and the next one is minutes away
+	write(t, dir, "music/01.mp3", "ID3\x04\x00\x00\x00\x00\x00\x12TIT2\x00\x00\x00\x08\x00\x00\x03Harvest"+strings.Repeat("\xff", 500))
+	check(t, c.do("import", map[string][]string{"paths": {filepath.Join(dir, "music")}}, nil))
+	until(t, "the title", func() bool {
+		c.get(t, "library?limit=5", &found)
+		return found.Total == 1 && found.Items[0].Song != nil && found.Items[0].Song.Title == "Harvest"
+	})
+}

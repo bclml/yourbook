@@ -28,6 +28,7 @@ type shelf struct {
 	library *library.Library
 	known   map[string]library.Fact // see learn.go
 	version int                     // changes with known
+	shown   string                  // which backups and servers are in it
 }
 
 type source struct{ device, folder, site string }
@@ -42,7 +43,17 @@ func (b *Box) Library() (*library.Library, error) {
 	b.shelf.mu.Lock()
 	defer b.shelf.mu.Unlock()
 	linked, key := b.shownServers()
-	return b.shelf.open(store, linked, key)
+	before := b.shelf.shown
+	l, err := b.shelf.open(store, linked, key)
+	if b.shelf.shown != before {
+		// Something is new, so song titles and the like are read soon, and not
+		// at the next round in some minutes.
+		select {
+		case b.team.fresh <- struct{}{}:
+		default: // it is about to anyway
+		}
+	}
+	return l, err
 }
 
 func (s *shelf) open(store *backup.Store, linked []library.Server, linkedKey string) (*library.Library, error) {
@@ -77,7 +88,8 @@ func (s *shelf) open(store *backup.Store, linked []library.Server, linkedKey str
 			wanted = append(wanted, id)
 		}
 	}
-	key := strings.Join(wanted, " ") + "\n" + linkedKey + "\n" + strconv.Itoa(s.version)
+	shown := strings.Join(wanted, " ") + "\n" + linkedKey
+	key := shown + "\n" + strconv.Itoa(s.version)
 	if s.library != nil && s.built == key {
 		return s.library, nil
 	}
@@ -97,6 +109,7 @@ func (s *shelf) open(store *backup.Store, linked []library.Server, linkedKey str
 	}
 	slices.Reverse(snaps)
 	s.library, s.built = library.Build(snaps, linked, s.known), key
+	s.shown = shown
 	return s.library, nil
 }
 
