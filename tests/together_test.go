@@ -152,6 +152,35 @@ func TestOneFolderOnAllComputers(t *testing.T) {
 	settle()
 	both(got)
 
+	// The same when they disappear slowly, while it is looking.
+	for i := range 30 {
+		check(t, os.Remove(filepath.Join(in("laptop"), "many", strings.Repeat("x", i+1)+".txt")))
+		laptop.Wake()
+		time.Sleep(50 * time.Millisecond)
+	}
+	until(t, "a question before deleting slowly", func() bool { return laptop.Status("ana").Many })
+	check(t, laptop.Answer("ana", false))
+	settle()
+	both(got)
+
+	// And when there is a pause in between.
+	for i := range 30 {
+		if i == 15 {
+			laptop.Wake()
+			until(t, "the first half", func() bool { return len(tree(t, in("pc"))) == len(got)+1 }) // and the marker
+		}
+		name := "many/" + strings.Repeat("x", i+1) + ".txt"
+		check(t, os.Remove(filepath.Join(in("laptop"), filepath.FromSlash(name))))
+		if i < 15 {
+			delete(got, name)
+		}
+	}
+	laptop.Wake()
+	until(t, "a question about the second half", func() bool { return laptop.Status("ana").Many })
+	check(t, laptop.Answer("ana", false))
+	settle()
+	both(got)
+
 	// Names that would lead out of the folder are refused.
 	for _, name := range []string{"../evil", "/evil", "a/../../b", `a\b`, "", ".ownbook-folder"} {
 		if _, err := b.SameBook().Put(t.Context(), "thief", []sync.Change{{File: backup.File{Path: name, Pieces: []backup.PieceID{}}}}); err == nil {

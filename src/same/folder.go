@@ -24,6 +24,13 @@ const (
 	half   = ".ownbook-part-" // a download that isn't complete
 	many   = 20               // deleting more than this, and most of it, needs a yes
 
+	// Deleting a large folder takes a while. What is seen halfway would look
+	// like a few files, so it waits until nothing more disappears, and counts
+	// together what was deleted within an hour.
+	steady    = 500 * time.Millisecond
+	mostLooks = 240
+	lately    = time.Hour
+
 	maxNotes = 50
 )
 
@@ -49,6 +56,10 @@ type notes struct {
 	Epoch  string           `json:"epoch"`
 	Rev    int64            `json:"rev"`
 	Files  map[string]known `json:"files"`
+
+	// How many files were deleted here lately, and since when that counts.
+	Lately int       `json:"lately,omitempty"`
+	Since  time.Time `json:"since,omitzero"`
 }
 
 // ErrMany means that a lot was deleted here, which may be a mistake.
@@ -141,13 +152,30 @@ func bring(ctx context.Context, host Host, n *notes, device string, sure bool) (
 	if r.ctx.Err() != nil {
 		return nil, r.ctx.Err()
 	}
-	gone := 0
-	for name := range n.Files {
-		if _, ok := r.here[name]; !ok && !r.unsure {
-			gone++
+	gone := r.missing()
+	for range mostLooks {
+		if gone == 0 {
+			break
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(steady):
+		}
+		before := gone
+		r.here, r.problems = map[string]found{}, nil
+		r.look(".")
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		if gone = r.missing(); gone == before {
+			break
 		}
 	}
-	if gone > many && gone > len(n.Files)/2 && !sure {
+	if sure || time.Since(n.Since) > lately {
+		n.Lately, n.Since = 0, time.Now().UTC()
+	}
+	if all := gone + n.Lately; gone > 0 && all > many && all > (len(n.Files)+n.Lately)/2 && !sure {
 		return nil, ErrMany
 	}
 
@@ -155,11 +183,24 @@ func bring(ctx context.Context, host Host, n *notes, device string, sure bool) (
 	if err := r.send(theirs); err != nil {
 		return r.problems, err
 	}
+	if !sure {
+		n.Lately += gone
+	}
 	// What failed has to be in the news again the next time.
 	if n.Epoch, n.Rev = news.Epoch, news.Rev; failed {
 		n.Epoch = ""
 	}
 	return r.problems, ctx.Err()
+}
+
+// missing counts the files that were deleted here.
+func (r *round) missing() (gone int) {
+	for name := range r.n.Files {
+		if _, ok := r.here[name]; !ok && !r.unsure {
+			gone++
+		}
+	}
+	return gone
 }
 
 func (r *round) note(name string, err error) {

@@ -228,7 +228,7 @@ func (k *Keeper) Answer(person string, everywhere bool) error {
 	k.sure[person] = everywhere
 	k.mu.Unlock()
 	if !everywhere {
-		n.Files, n.Epoch, n.Rev = map[string]known{}, "", 0
+		n.Files, n.Epoch, n.Rev, n.Lately = map[string]known{}, "", 0, 0
 		if err := k.save(person, n); err != nil {
 			return err
 		}
