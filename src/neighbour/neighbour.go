@@ -3,7 +3,7 @@
 //
 //	box --- Wi-Fi ---> home radio --- HaLow ---> tower(s) ---> their radio ---> their box
 //
-// It follows HopCell's rules for its neighbour link (specification 5.16): the
+// It follows HopCell's rules for YourBook link (specification 5.16): the
 // owner of each radio and tower decides, calls go before everything else, and
 // nothing goes over LoRa or on to the internet. The radio is a HopCell home
 // radio on the same Wi-Fi. A QR code links it to the box, see friends.go.

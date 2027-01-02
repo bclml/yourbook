@@ -153,7 +153,7 @@ async function loadRadioSetup() {
 }
 let radioAgain;
 
-// Neighbours with a box and a HopCell radio, see src/neighbour.
+// YourBook link: neighbours with a box and a HopCell radio, see src/neighbour.
 const linkWords = ["Waiting. Their box and their radio have to be on", "Connected", "A tower between you doesn't carry this. Its owner can turn it on", "The tower is saving power, or there is an emergency", "Out of reach of your tower"];
 function drawLink(link) {
   const again = !link.set || Boolean(link.problem) && !link.waiting;

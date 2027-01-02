@@ -322,7 +322,7 @@ func TestNeighboursWithAScan(t *testing.T) {
 }
 
 // What a neighbour's box sends reaches the boxes here, and nothing else.
-func TestNeighbourLinkLetsNobodyIn(t *testing.T) {
+func TestYourBookLinkLetsNobodyIn(t *testing.T) {
 	t.Parallel()
 	s := newStreet(t)
 	hub := must(near.Open(netip.MustParseAddrPort(freePort(t)), nil))
